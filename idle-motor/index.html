@@ -1,0 +1,882 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Idle Motor – Bau den stärksten Motor</title>
+<meta name="description" content="Idle-Spiel: Gib Gas, verdiene Geld mit jeder PS, rüste deinen Motor auf – vom Rasenmäher bis zum Raketentriebwerk.">
+<style>
+  :root {
+    --bg: #0f1216;
+    --panel: #171b21;
+    --panel2: #1e232b;
+    --line: #2a313c;
+    --text: #e8ecf1;
+    --muted: #8d98a7;
+    --accent: #ff8a1f;
+    --accent2: #ffb35c;
+    --ok: #4cc38a;
+    --bad: #ef5a4c;
+    --blue: #4aa8ff;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: radial-gradient(ellipse at top, #1a2029 0%, var(--bg) 60%);
+    color: var(--text);
+    font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none; -webkit-user-select: none;
+  }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  header {
+    position: sticky; top: 0; z-index: 5;
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 16px; padding-top: max(10px, env(safe-area-inset-top));
+    background: rgba(15,18,22,.92); backdrop-filter: blur(6px);
+    border-bottom: 1px solid var(--line);
+  }
+  .brand { font-weight: 800; letter-spacing: .12em; color: var(--accent); white-space: nowrap; }
+  .brand span { color: var(--text); }
+  .money { flex: 1; text-align: center; line-height: 1.1; }
+  .money b { display: block; font-size: 1.6rem; font-variant-numeric: tabular-nums; }
+  .money small { color: var(--ok); font-variant-numeric: tabular-nums; }
+  .iconbtn { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; width: 40px; height: 40px; font-size: 18px; }
+  main {
+    display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(320px, 1fr);
+    gap: 16px; padding: 16px; max-width: 1280px; margin: 0 auto;
+  }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; padding: 10px; gap: 10px; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; }
+  .engine-panel { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .class-line { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .class-line .cls { font-size: 1.15rem; font-weight: 700; }
+  .class-line .lay { color: var(--muted); }
+  .next-class { font-size: .82rem; color: var(--muted); }
+  .classbar { height: 4px; background: var(--panel2); border-radius: 3px; overflow: hidden; }
+  .classbar div { height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width .3s; }
+  #engine { width: 100%; aspect-ratio: 16 / 9; display: block; border-radius: 12px; background: linear-gradient(#141920, #0d1014); }
+  .gauges { display: grid; grid-template-columns: 180px 1fr; gap: 12px; align-items: center; }
+  @media (max-width: 480px) { .gauges { grid-template-columns: 140px 1fr; } }
+  #tacho { width: 100%; aspect-ratio: 1; display: block; }
+  .readouts { display: grid; gap: 8px; }
+  .ro { background: var(--panel2); border-radius: 10px; padding: 8px 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .ro label { color: var(--muted); font-size: .85rem; }
+  .ro b { font-variant-numeric: tabular-nums; }
+  .temp { flex-direction: column; align-items: stretch; }
+  .temp .row { display: flex; justify-content: space-between; }
+  .tempbar { position: relative; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #2c6fd6 0%, #4cc38a 35%, #f0c13a 70%, #ef5a4c 100%); opacity: .9; margin-top: 6px; }
+  .tempbar i { position: absolute; top: -4px; width: 4px; height: 16px; background: #fff; border-radius: 2px; transform: translateX(-2px); box-shadow: 0 0 4px #000; }
+  .status { min-height: 1.4em; text-align: center; font-weight: 600; color: var(--muted); }
+  .status.warn { color: #f0c13a; }
+  .status.bad { color: var(--bad); animation: blink .6s infinite alternate; }
+  .status.good { color: var(--accent2); }
+  @keyframes blink { from { opacity: 1; } to { opacity: .45; } }
+  .gas {
+    position: relative; overflow: hidden;
+    border: 0; border-radius: 14px; padding: 16px; font-weight: 800; font-size: 1.25rem; letter-spacing: .08em;
+    background: linear-gradient(180deg, #ff9a3a, #e8670b); color: #1a0e02;
+    box-shadow: 0 6px 0 #9b4206, 0 10px 24px rgba(255,120,20,.25);
+    touch-action: none; transition: transform .05s, box-shadow .05s;
+  }
+  .gas small { display: block; font-weight: 500; font-size: .75rem; letter-spacing: .02em; opacity: .75; }
+  .gas.down { transform: translateY(5px); box-shadow: 0 1px 0 #9b4206, 0 4px 10px rgba(255,120,20,.2); }
+  .gas:disabled { filter: grayscale(.8) brightness(.6); }
+  .side { display: flex; flex-direction: column; min-height: 0; }
+  .tabs { display: flex; gap: 4px; padding: 8px; border-bottom: 1px solid var(--line); }
+  .tabs button { flex: 1; background: transparent; border: 0; border-radius: 10px; padding: 9px 6px; color: var(--muted); font-weight: 600; }
+  .tabs button.active { background: var(--panel2); color: var(--text); }
+  .tabs .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-left: 5px; vertical-align: middle; }
+  .tab { padding: 10px; overflow-y: auto; max-height: calc(100vh - 150px); }
+  @media (max-width: 860px) { .tab { max-height: none; } }
+  .hidden { display: none !important; }
+  .buymode { display: flex; justify-content: flex-end; gap: 4px; margin-bottom: 8px; }
+  .buymode button { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; font-size: .8rem; color: var(--muted); }
+  .buymode button.active { color: var(--accent); border-color: var(--accent); }
+  .upg {
+    display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; align-items: center;
+    padding: 10px; border-radius: 12px; background: var(--panel2); border: 1px solid transparent; margin-bottom: 8px;
+  }
+  .upg .ic { font-size: 26px; text-align: center; }
+  .upg .nm { font-weight: 700; }
+  .upg .nm em { font-style: normal; color: var(--muted); font-weight: 500; font-size: .85rem; margin-left: 4px; }
+  .upg .ds { color: var(--muted); font-size: .82rem; }
+  .upg .ef { color: var(--accent2); font-size: .82rem; }
+  .upg button {
+    min-width: 96px; border-radius: 10px; padding: 9px 10px; font-weight: 700; font-variant-numeric: tabular-nums;
+    border: 1px solid var(--line); background: #262c36; color: var(--muted);
+  }
+  .upg button.can { background: var(--ok); color: #06210f; border-color: transparent; }
+  .upg button:disabled { cursor: default; }
+  .upg.locked { opacity: .45; }
+  .upg.max button { background: transparent; color: var(--accent2); }
+  .prestige { display: grid; gap: 12px; }
+  .prestige .big { font-size: 2rem; font-weight: 800; color: var(--accent2); }
+  .prestige p { margin: 0; color: var(--muted); }
+  .pbtn { border: 0; border-radius: 12px; padding: 14px; font-weight: 800; background: linear-gradient(180deg, #6db5ff, #2a7fe0); color: #04162b; }
+  .pbtn:disabled { filter: grayscale(1) brightness(.5); cursor: default; }
+  .stats { width: 100%; border-collapse: collapse; }
+  .stats td { padding: 7px 4px; border-bottom: 1px solid var(--line); }
+  .stats td:last-child { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .classes { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; margin-top: 12px; }
+  .classes div { background: var(--panel2); border-radius: 8px; padding: 6px 8px; font-size: .82rem; color: var(--muted); }
+  .classes div.got { color: var(--text); border-left: 3px solid var(--accent); }
+  .danger { background: transparent; border: 1px solid var(--bad); color: var(--bad); border-radius: 10px; padding: 8px 12px; margin-top: 16px; }
+  #toasts { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); display: grid; gap: 6px; z-index: 20; pointer-events: none; width: min(92vw, 420px); }
+  .toast { background: #222833; border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 10px; padding: 10px 14px; box-shadow: 0 8px 24px rgba(0,0,0,.4); animation: tin .25s ease-out; }
+  @keyframes tin { from { opacity: 0; transform: translateY(10px); } }
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: grid; place-items: center; z-index: 30; padding: 20px; }
+  .modal .card { padding: 22px; max-width: 380px; text-align: center; }
+  .modal h2 { margin: 0 0 8px; }
+  .modal .big { font-size: 1.8rem; font-weight: 800; color: var(--ok); margin: 10px 0 16px; }
+  .modal button { border: 0; border-radius: 12px; padding: 12px 24px; font-weight: 800; background: var(--accent); color: #1a0e02; }
+  .help { color: var(--muted); font-size: .85rem; margin: 4px 2px 10px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">IDLE<span>MOTOR</span></div>
+  <div class="money"><b id="money">0 €</b><small id="rate">0 €/s</small></div>
+  <button class="iconbtn" id="soundBtn" title="Motorsound an/aus" aria-label="Motorsound an/aus">🔇</button>
+</header>
+
+<main>
+  <section class="card engine-panel">
+    <div class="class-line">
+      <span class="cls" id="engineClass">Rasenmäher</span>
+      <span class="lay" id="engineLayout">Einzylinder</span>
+    </div>
+    <div>
+      <div class="classbar"><div id="classFill"></div></div>
+      <div class="next-class" id="nextClass"></div>
+    </div>
+    <canvas id="engine"></canvas>
+    <div class="gauges">
+      <canvas id="tacho"></canvas>
+      <div class="readouts">
+        <div class="ro"><label>Leistung</label><b id="hp">0 PS</b></div>
+        <div class="ro"><label>Drehmoment</label><b id="nm">0 Nm</b></div>
+        <div class="ro"><label>Einnahmen</label><b id="eps">0 €/s</b></div>
+        <div class="ro temp">
+          <div class="row"><label>Temperatur</label><b id="temp">20 °C</b></div>
+          <div class="tempbar"><i id="tempNeedle"></i></div>
+        </div>
+      </div>
+    </div>
+    <div id="status" class="status"></div>
+    <button id="gas" class="gas">GAS GEBEN<small>gedrückt halten · Leertaste</small></button>
+  </section>
+
+  <section class="card side">
+    <div class="tabs">
+      <button data-tab="up" class="active">Werkstatt</button>
+      <button data-tab="pre">Patente<span class="dot hidden" id="preDot"></span></button>
+      <button data-tab="stats">Statistik</button>
+    </div>
+    <div id="tab-up" class="tab">
+      <p class="help">Halte Gas, um Drehzahl und Leistung zu steigern. Jede PS bringt Geld. Im roten Bereich verdienst du ×1,5 – aber der Motor wird heiß. Bei 120 °C überhitzt er.</p>
+      <div class="buymode" id="buymode">
+        <button data-n="1" class="active">×1</button>
+        <button data-n="10">×10</button>
+        <button data-n="max">Max</button>
+      </div>
+      <div id="upgrades"></div>
+    </div>
+    <div id="tab-pre" class="tab hidden">
+      <div class="prestige">
+        <p>Verkaufe deinen Motor an einen Hersteller. Du verlierst Geld und alle Teile, bekommst aber <b>Patente</b>. Jedes Patent erhöht deine Einnahmen dauerhaft um <b>+10 %</b>.</p>
+        <div><p>Deine Patente</p><div class="big" id="patents">0</div><p id="patentBonus">Bonus: +0 %</p></div>
+        <div><p>Beim Verkauf erhältst du</p><div class="big" id="patentGain">0</div><p id="patentNext"></p></div>
+        <button class="pbtn" id="prestigeBtn" disabled>Motor verkaufen</button>
+        <p style="font-size:.82rem">Verkauf möglich ab 1 Mio. € Einnahmen in diesem Durchgang.</p>
+      </div>
+    </div>
+    <div id="tab-stats" class="tab hidden">
+      <table class="stats" id="statsTable"></table>
+      <h3 style="margin:18px 0 0">Motorklassen</h3>
+      <div class="classes" id="classList"></div>
+      <button class="danger" id="resetBtn">Spielstand löschen</button>
+    </div>
+  </section>
+</main>
+
+<div id="toasts"></div>
+<div class="modal hidden" id="offlineModal">
+  <div class="card">
+    <h2>Willkommen zurück!</h2>
+    <p id="offlineText" style="color:var(--muted)"></p>
+    <div class="big" id="offlineAmount"></div>
+    <button id="offlineOk">Einsammeln</button>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+// ---------- Formatierung ----------
+const SUFFIX = ['', ' Tsd.', ' Mio.', ' Mrd.', ' Bio.', ' Brd.', ' Trio.', ' Trd.', ' Quad.', ' Quadrd.', ' Quint.'];
+const nf = (n, d) => n.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
+function fmt(n, dSmall = 0) {
+  if (!isFinite(n)) return '∞';
+  if (n < 0) return '−' + fmt(-n, dSmall);
+  if (n < 1000) return nf(n, n < 10 && dSmall ? dSmall : 0);
+  let i = Math.floor(Math.log10(n) / 3);
+  if (i >= SUFFIX.length) return n.toExponential(2).replace('.', ',');
+  const v = n / 1000 ** i;
+  return nf(v, v < 10 ? 2 : v < 100 ? 1 : 0) + SUFFIX[i];
+}
+const eur = n => fmt(n, 1) + ' €';
+function fmtTime(s) {
+  s = Math.floor(s);
+  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
+  if (h) return `${h} h ${m} min`;
+  if (m) return `${m} min ${sec} s`;
+  return `${sec} s`;
+}
+
+// ---------- Spieldaten ----------
+const FUELS = [
+  { name: 'Normalbenzin', mult: 1 },
+  { name: 'Super', mult: 1.5, cost: 6e3 },
+  { name: 'Super Plus', mult: 2.25, cost: 8e4 },
+  { name: 'Rennbenzin', mult: 3.5, cost: 1.2e6 },
+  { name: 'Methanol', mult: 5.5, cost: 2e7 },
+  { name: 'Nitromethan', mult: 9, cost: 4e8 },
+  { name: 'Raketentreibstoff', mult: 15, cost: 1e10 },
+];
+
+const UPGRADES = [
+  { id: 'disp', icon: '🛢️', name: 'Hubraum', base: 12, mul: 1.42,
+    desc: 'Größere Zylinder: +15 % Drehmoment',
+    eff: l => `×${nf(1.15 ** l, 2)} Drehmoment` },
+  { id: 'cool', icon: '❄️', name: 'Kühlsystem', base: 35, mul: 1.62,
+    desc: 'Größerer Kühler: Motor bleibt kühler',
+    eff: l => `Kühlleistung ×${nf(1 + 0.32 * l, 2)}` },
+  { id: 'cyl', icon: '🔩', name: 'Zylinder', base: 60, mul: 3.4, max: 15,
+    desc: 'Ein weiterer Zylinder: mehr Drehmoment',
+    eff: l => `${l + 1} Zylinder` },
+  { id: 'cruise', icon: '🤖', name: 'Tempomat', base: 90, mul: 2.15, max: 10,
+    desc: 'Gibt automatisch Gas – auch wenn du nicht da bist',
+    eff: l => `${l * 10} % Auto-Gas` },
+  { id: 'cam', icon: '⚙️', name: 'Sportnockenwelle', base: 150, mul: 1.7,
+    desc: '+500 U/min Höchstdrehzahl',
+    eff: l => `${fmt(maxRpmFor(l))} U/min max.` },
+  { id: 'exhaust', icon: '💨', name: 'Sportauspuff', base: 300, mul: 1.75,
+    desc: 'Freier Abgasfluss: +10 % Einnahmen',
+    eff: l => `×${nf(1.1 ** l, 2)} Einnahmen` },
+  { id: 'turbo', icon: '🌀', name: 'Turbolader', base: 1200, mul: 2.3,
+    desc: '+30 % Drehmoment, aber +20 % Hitze',
+    eff: l => l ? `+${l * 30} % Drehmoment, +${l * 20} % Hitze` : 'kein Turbo' },
+  { id: 'governor', icon: '🛡️', name: 'Temperaturregler', base: 2500, mul: 1, max: 1,
+    desc: 'Nimmt automatisch Gas weg, bevor der Motor überhitzt',
+    eff: l => l ? 'Aktiv' : 'Nicht verbaut' },
+  { id: 'ecu', icon: '💻', name: 'Steuergerät-Tuning', base: 4000, mul: 1.9,
+    desc: 'Software-Kennfeld: +12 % Leistung',
+    eff: l => `×${nf(1.12 ** l, 2)} Leistung` },
+  { id: 'fuel', icon: '⛽', name: 'Kraftstoff', max: FUELS.length - 1,
+    costFn: l => FUELS[l + 1] ? FUELS[l + 1].cost : Infinity,
+    desc: 'Besserer Sprit: mehr Einnahmen pro PS',
+    eff: l => `${FUELS[l].name} (×${nf(FUELS[l].mult, 2)})` },
+  { id: 'inter', icon: '🧊', name: 'Ladeluftkühler', base: 15000, mul: 2.6,
+    desc: 'Senkt die Turbo-Hitze um 30 % je Stufe (multiplikativ)',
+    eff: l => `Turbo-Hitze ×${nf(0.7 ** l, 2)}` },
+  { id: 'nitro', icon: '🔥', name: 'Lachgaseinspritzung', base: 2.5e5, mul: 3.2,
+    desc: 'Roter Bereich bringt +50 % mehr Bonus',
+    eff: l => `Roter Bereich ×${nf(1.5 + 0.5 * l, 1)}` },
+];
+
+const CLASSES = [
+  [0, 'Rasenmäher'], [8, 'Moped'], [30, 'Motorrad'], [75, 'Kleinwagen'], [150, 'Limousine'],
+  [350, 'Sportwagen'], [800, 'Supersportwagen'], [1800, 'Rennwagen'], [5000, 'Lastwagen'],
+  [15000, 'Lokomotive'], [60000, 'Schiffsdiesel'], [300000, 'Düsenjet'], [2e6, 'Raketentriebwerk'],
+  [2e7, 'Raumschiff'], [5e8, 'Warp-Antrieb'],
+];
+
+const LAYOUTS = ['', 'Einzylinder', 'Zweizylinder', 'Dreizylinder', 'Vierzylinder', 'Fünfzylinder',
+  'Sechszylinder', 'Siebenzylinder', 'V8', 'Neunzylinder', 'V10', 'Elfzylinder', 'V12', 'Dreizehnzylinder',
+  'Vierzehnzylinder', 'Fünfzehnzylinder', 'W16'];
+
+const IDLE_RPM = 800;
+const OVERHEAT = 120;
+const PRICE_PER_PS = 0.5;
+
+function freshRun() {
+  const lv = {};
+  for (const u of UPGRADES) lv[u.id] = 0;
+  return lv;
+}
+
+let S = {
+  money: 0,
+  runEarned: 0,
+  lifeEarned: 0,
+  patents: 0,
+  prestiges: 0,
+  bestPs: 0,
+  overheats: 0,
+  playTime: 0,
+  lv: freshRun(),
+  classesSeen: 0,
+  last: Date.now(),
+};
+
+// Laufzeitzustand
+let rpm = IDLE_RPM, temp = 20, crank = 0, stallUntil = 0, held = false;
+let curPs = 0, curNm = 0, curIncome = 0, redline = false, buyN = 1;
+
+// ---------- Berechnung ----------
+const maxRpmFor = cam => 4000 + 500 * cam;
+const maxRpm = () => maxRpmFor(S.lv.cam);
+const cylinders = () => 1 + S.lv.cyl;
+function torqueMax() {
+  const L = S.lv;
+  return 6 * cylinders() * 1.15 ** L.disp * (1 + 0.3 * L.turbo) * 1.12 ** L.ecu;
+}
+function torqueCurve(x) { return Math.max(0.35, 1 - 1.3 * (x - 0.72) ** 2); }
+function incomeMult() {
+  const L = S.lv;
+  return PRICE_PER_PS * 1.1 ** L.exhaust * FUELS[L.fuel].mult * (1 + 0.1 * S.patents);
+}
+function redBonus() { return 1.5 + 0.5 * S.lv.nitro; }
+function psAt(r) {
+  const x = r / maxRpm();
+  const nm = torqueMax() * torqueCurve(x);
+  return { nm, ps: nm * r / 7023 };
+}
+function heatGen(x, red) {
+  const L = S.lv;
+  const turboHeat = 0.2 * L.turbo * 0.7 ** L.inter;
+  return 14 * x ** 3 * (1 + turboHeat) * (red ? 1.4 : 1);
+}
+const coolK = () => 0.15 * (1 + 0.32 * S.lv.cool);
+const potentialPs = () => psAt(maxRpm()).ps;
+
+function upgCost(u, l) {
+  if (u.costFn) return u.costFn(l);
+  return Math.ceil(u.base * u.mul ** l);
+}
+function upgMax(u) { return u.max ?? Infinity; }
+// Kosten für n Stufen (oder max)
+function bulk(u) {
+  const L = S.lv[u.id], mx = upgMax(u);
+  let n = 0, cost = 0, money = S.money;
+  const want = buyN === 'max' ? Infinity : buyN;
+  while (n < want && L + n < mx) {
+    const c = upgCost(u, L + n);
+    if (buyN === 'max' && cost + c > money) break;
+    cost += c; n++;
+  }
+  if (buyN === 'max' && n === 0 && L < mx) { n = 1; cost = upgCost(u, L); }
+  return { n, cost };
+}
+
+// ---------- DOM ----------
+const $ = id => document.getElementById(id);
+const upList = $('upgrades');
+const rows = {};
+for (const u of UPGRADES) {
+  const el = document.createElement('div');
+  el.className = 'upg';
+  el.innerHTML = `<div class="ic">${u.icon}</div>
+    <div><div class="nm">${u.name}<em></em></div><div class="ds">${u.desc}</div><div class="ef"></div></div>
+    <button></button>`;
+  const btn = el.querySelector('button');
+  btn.addEventListener('click', () => buy(u));
+  upList.appendChild(el);
+  rows[u.id] = { el, lvl: el.querySelector('em'), ef: el.querySelector('.ef'), btn, nm: el.querySelector('.nm'), ds: el.querySelector('.ds') };
+}
+
+function buy(u) {
+  const { n, cost } = bulk(u);
+  if (!n || cost > S.money) return;
+  S.money -= cost;
+  S.lv[u.id] += n;
+  if (u.id === 'cyl') toast(`🔩 Jetzt ${cylinders()} Zylinder – ${LAYOUTS[cylinders()]}!`);
+  if (u.id === 'fuel') toast(`⛽ Neuer Kraftstoff: ${FUELS[S.lv.fuel].name}`);
+  if (u.id === 'governor') toast('🛡️ Temperaturregler eingebaut – kein Überhitzen im Auto-Betrieb.');
+  if (u.id === 'cruise' && S.lv.cruise === n) toast('🤖 Tempomat aktiv – der Motor läuft jetzt auch ohne dich.');
+  refreshUpgrades(true);
+  save();
+}
+
+function refreshUpgrades(force) {
+  for (const u of UPGRADES) {
+    const r = rows[u.id], l = S.lv[u.id], mx = upgMax(u);
+    const visible = l > 0 || S.runEarned + S.money >= upgCost(u, 0) * 0.4 || S.lifeEarned >= upgCost(u, 0);
+    r.el.classList.toggle('locked', !visible);
+    if (!visible) {
+      r.nm.firstChild.textContent = '???';
+      r.lvl.textContent = '';
+      r.ds.textContent = 'Noch nicht entdeckt';
+      r.ef.textContent = '';
+      r.btn.textContent = eur(upgCost(u, 0));
+      r.btn.disabled = true;
+      r.btn.classList.remove('can');
+      continue;
+    }
+    r.nm.firstChild.textContent = u.name;
+    r.ds.textContent = u.desc;
+    r.lvl.textContent = mx === 1 ? '' : `Stufe ${l}${mx < Infinity ? '/' + mx : ''}`;
+    r.ef.textContent = u.eff(l);
+    if (l >= mx) {
+      r.el.classList.add('max');
+      r.btn.textContent = mx === 1 ? 'Verbaut' : 'MAX';
+      r.btn.disabled = true; r.btn.classList.remove('can');
+      continue;
+    }
+    r.el.classList.remove('max');
+    const { n, cost } = bulk(u);
+    const can = cost <= S.money;
+    r.btn.textContent = (n > 1 ? `+${n} · ` : '') + eur(cost);
+    r.btn.disabled = !can;
+    r.btn.classList.toggle('can', can);
+  }
+}
+
+$('buymode').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  buyN = b.dataset.n === 'max' ? 'max' : +b.dataset.n;
+  for (const x of $('buymode').children) x.classList.toggle('active', x === b);
+  refreshUpgrades(true);
+});
+
+// Tabs
+document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('active', x === b));
+  for (const t of ['up', 'pre', 'stats']) $('tab-' + t).classList.toggle('hidden', t !== b.dataset.tab);
+  if (b.dataset.tab === 'stats') refreshStats();
+}));
+
+function toast(msg) {
+  const t = document.createElement('div');
+  t.className = 'toast'; t.textContent = msg;
+  $('toasts').appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+  while ($('toasts').children.length > 3) $('toasts').firstChild.remove();
+}
+
+// ---------- Eingabe ----------
+const gas = $('gas');
+function press(v) { held = v; gas.classList.toggle('down', v); if (v) audioStart(); }
+gas.addEventListener('pointerdown', e => { e.preventDefault(); gas.setPointerCapture?.(e.pointerId); press(true); });
+['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => gas.addEventListener(ev, () => press(false)));
+gas.addEventListener('contextmenu', e => e.preventDefault());
+window.addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) press(true); } });
+window.addEventListener('keyup', e => { if (e.code === 'Space') { e.preventDefault(); press(false); } });
+window.addEventListener('blur', () => press(false));
+
+// ---------- Prestige ----------
+function patentGain() { return Math.floor(Math.sqrt(S.runEarned / 2.5e5)); }
+$('prestigeBtn').addEventListener('click', () => {
+  const g = patentGain();
+  if (S.runEarned < 1e6 || g < 1) return;
+  if (!confirm(`Motor verkaufen und ${g} Patent(e) erhalten?\nGeld und alle Teile werden zurückgesetzt.`)) return;
+  S.patents += g; S.prestiges++;
+  S.money = 0; S.runEarned = 0; S.lv = freshRun();
+  rpm = IDLE_RPM; temp = 20; stallUntil = 0;
+  toast(`📜 ${g} Patent(e) erhalten! Einnahmen jetzt +${S.patents * 10} %`);
+  refreshUpgrades(true); save();
+});
+
+// ---------- Stats ----------
+function refreshStats() {
+  const rowsHtml = [
+    ['Geld insgesamt verdient', eur(S.lifeEarned)],
+    ['In diesem Durchgang', eur(S.runEarned)],
+    ['Beste Leistung', fmt(S.bestPs) + ' PS'],
+    ['Höchstdrehzahl', fmt(maxRpm()) + ' U/min'],
+    ['Max. Drehmoment', fmt(torqueMax()) + ' Nm'],
+    ['Patente', fmt(S.patents)],
+    ['Motoren verkauft', fmt(S.prestiges)],
+    ['Überhitzungen', fmt(S.overheats)],
+    ['Spielzeit', fmtTime(S.playTime)],
+  ].map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('');
+  $('statsTable').innerHTML = rowsHtml;
+  $('classList').innerHTML = CLASSES.map(([ps, n], i) =>
+    `<div class="${i < S.classesSeen ? 'got' : ''}">${i < S.classesSeen ? n : '???'}<br><small>ab ${fmt(ps)} PS</small></div>`).join('');
+}
+$('resetBtn').addEventListener('click', () => {
+  if (!confirm('Wirklich den gesamten Spielstand löschen?')) return;
+  localStorage.removeItem(SAVE_KEY);
+  resetting = true;
+  location.reload();
+});
+
+// ---------- Speichern ----------
+const SAVE_KEY = 'idleMotor.v1';
+let resetting = false;
+function save() {
+  if (resetting) return;
+  S.last = Date.now();
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {}
+}
+function load() {
+  try {
+    const d = JSON.parse(localStorage.getItem(SAVE_KEY));
+    if (!d) return;
+    Object.assign(S, d);
+    S.lv = Object.assign(freshRun(), d.lv || {});
+  } catch (e) {}
+}
+load();
+
+// Offline-Einnahmen
+(function offline() {
+  const away = Math.min((Date.now() - S.last) / 1000, 8 * 3600);
+  if (away < 60 || S.lv.cruise === 0) return;
+  const thr = Math.min(1, S.lv.cruise * 0.1);
+  // Ohne Regler sicherheitshalber nur bis 85 % rechnen
+  const eff = S.lv.governor ? Math.min(thr, 0.92) : Math.min(thr, 0.85);
+  const r = IDLE_RPM + eff * (maxRpm() - IDLE_RPM);
+  const earn = psAt(r).ps * incomeMult() * away * 0.5;
+  if (earn <= 0) return;
+  S.money += earn; S.runEarned += earn; S.lifeEarned += earn;
+  $('offlineText').textContent = `Dein Tempomat hat ${fmtTime(away)} lang weitergearbeitet (50 % Effizienz).`;
+  $('offlineAmount').textContent = '+' + eur(earn);
+  $('offlineModal').classList.remove('hidden');
+})();
+$('offlineOk').addEventListener('click', () => $('offlineModal').classList.add('hidden'));
+
+setInterval(save, 5000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+window.addEventListener('pagehide', save);
+
+// ---------- Simulation ----------
+function step(dt, now) {
+  S.playTime += dt;
+  const mr = maxRpm();
+  const stalled = now < stallUntil;
+  let throttle = 0;
+  if (!stalled) {
+    const auto = Math.min(1, S.lv.cruise * 0.1);
+    throttle = held ? 1 : auto;
+    if (S.lv.governor && temp > 95) {
+      throttle = Math.min(throttle, Math.max(0, (OVERHEAT - 5 - temp) / 20) + (held ? 0.15 : 0));
+    }
+  }
+  const target = stalled ? 0 : IDLE_RPM + throttle * (mr * 1.0 - IDLE_RPM);
+  const k = target > rpm ? 2.2 : 1.4;
+  rpm += (target - rpm) * Math.min(1, dt * k);
+  rpm = Math.max(0, Math.min(mr, rpm));
+
+  const x = rpm / mr;
+  redline = !stalled && x > 0.92;
+  temp += (heatGen(x, redline) - coolK() * (temp - 20)) * dt;
+  temp = Math.max(20, temp);
+
+  if (!stalled && temp >= OVERHEAT) {
+    stallUntil = now + 6000;
+    S.overheats++;
+    toast('🔥 Motor überhitzt! 6 Sekunden Zwangspause.');
+    if (!S.lv.cool) toast('Tipp: Kauf ein besseres Kühlsystem.');
+  }
+
+  const { ps, nm } = psAt(rpm);
+  curPs = stalled ? 0 : ps; curNm = stalled ? 0 : nm;
+  curIncome = curPs * incomeMult() * (redline ? redBonus() : 1);
+  const earn = curIncome * dt;
+  S.money += earn; S.runEarned += earn; S.lifeEarned += earn;
+  if (curPs > S.bestPs) S.bestPs = curPs;
+
+  // Motorklassen
+  const pot = potentialPs();
+  let ci = 0; while (ci + 1 < CLASSES.length && pot >= CLASSES[ci + 1][0]) ci++;
+  if (ci + 1 > S.classesSeen) {
+    if (S.classesSeen > 0) toast(`🏁 Neue Motorklasse: ${CLASSES[ci][1]}!`);
+    S.classesSeen = ci + 1;
+  }
+  crank += Math.min(8, 0.6 * Math.sqrt(rpm / 60)) * 2 * Math.PI * dt;
+}
+
+// ---------- Darstellung ----------
+const ec = $('engine'), ex = ec.getContext('2d');
+const tc = $('tacho'), tx = tc.getContext('2d');
+function fit(c, ctx) {
+  const r = c.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+  const w = Math.round(r.width * d), h = Math.round(r.height * d);
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+  return [r.width, r.height];
+}
+const smoke = [];
+const lerp = (a, b, t) => a + (b - a) * t;
+function mix(c1, c2, t) {
+  t = Math.max(0, Math.min(1, t));
+  const a = c1.match(/\w\w/g).map(h => parseInt(h, 16)), b = c2.match(/\w\w/g).map(h => parseInt(h, 16));
+  return `rgb(${a.map((v, i) => Math.round(lerp(v, b[i], t))).join(',')})`;
+}
+function rr(ctx, x, y, w, h, r) {
+  ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h);
+}
+
+let lastSpawn = 0;
+function drawEngine(dt, now) {
+  const [W, H] = fit(ec, ex);
+  ex.clearRect(0, 0, W, H);
+  const n = cylinders();
+  const stalled = now < stallUntil;
+  const blockX = W * 0.06, blockW = W * 0.68;
+  const colW = blockW / n;
+  const bore = Math.min(colW * 0.72, H * 0.24);
+  const headY = H * 0.08, headH = H * 0.09;
+  const cylTop = headY + headH, cylH = H * 0.46;
+  const crankR = cylH * 0.28, pistonH = cylH * 0.3;
+  const crankY = cylTop + cylH + crankR + H * 0.04;
+  const off = pistonH * 0.55;
+  const rod = crankY - crankR - off - cylTop - 3;
+  const heatT = (temp - 50) / (OVERHEAT - 50);
+
+  // Kurbelgehäuse
+  ex.fillStyle = '#1b2028';
+  rr(ex, blockX - 8, cylTop + cylH - 10, blockW + 16, crankY + crankR + 12 - (cylTop + cylH - 10), 14); ex.fill();
+  // Motorblock
+  ex.fillStyle = mix('2a313b', '5a2a22', heatT * 0.8);
+  rr(ex, blockX - 8, cylTop - 2, blockW + 16, cylH + 4, 6); ex.fill();
+  // Zylinderkopf
+  const headCol = mix('59626f', 'd2452b', heatT);
+  ex.fillStyle = headCol;
+  rr(ex, blockX - 12, headY, blockW + 24, headH, 8); ex.fill();
+  ex.fillStyle = 'rgba(0,0,0,.25)';
+  for (let i = 0; i < n * 2; i++) ex.fillRect(blockX + (i + 0.5) * (blockW / (n * 2)) - 1, headY + 4, 2, headH - 8);
+
+  // Kurbelwelle
+  ex.strokeStyle = '#6c7684'; ex.lineWidth = Math.max(3, H * 0.018);
+  ex.beginPath(); ex.moveTo(blockX - 4, crankY); ex.lineTo(blockX + blockW + 4, crankY); ex.stroke();
+
+  for (let i = 0; i < n; i++) {
+    const cx = blockX + colW * (i + 0.5);
+    const a = crank - i * (4 * Math.PI / n) * (n > 1 ? 1 : 0) - (i % 2) * Math.PI * 0.0;
+    const pinX = cx + crankR * Math.sin(a), pinY = crankY - crankR * Math.cos(a);
+    const dy = Math.sqrt(Math.max(0, rod * rod - (pinX - cx) ** 2));
+    const wristY = pinY - dy;
+    const pTop = wristY - off;
+    // Zylinderbohrung
+    ex.fillStyle = '#0d1014';
+    ex.fillRect(cx - bore / 2, cylTop, bore, cylH);
+    // Brennraum-Glühen
+    const cyc = ((a % (4 * Math.PI)) + 4 * Math.PI) % (4 * Math.PI);
+    if (!stalled && rpm > 100 && cyc < Math.PI) {
+      const g = 1 - cyc / Math.PI;
+      const grad = ex.createLinearGradient(0, cylTop, 0, pTop);
+      grad.addColorStop(0, `rgba(255,220,120,${0.95 * g})`);
+      grad.addColorStop(1, `rgba(255,90,20,${0.6 * g})`);
+      ex.fillStyle = grad;
+      ex.fillRect(cx - bore / 2, cylTop, bore, Math.max(0, pTop - cylTop));
+    }
+    // Pleuel
+    ex.strokeStyle = '#9aa5b3'; ex.lineWidth = Math.max(2, bore * 0.14); ex.lineCap = 'round';
+    ex.beginPath(); ex.moveTo(cx, wristY); ex.lineTo(pinX, pinY); ex.stroke();
+    // Kurbelwange
+    ex.fillStyle = '#4a525e';
+    ex.beginPath(); ex.arc(cx, crankY, crankR * 0.55, 0, Math.PI * 2); ex.fill();
+    ex.fillStyle = '#c3ccd8';
+    ex.beginPath(); ex.arc(pinX, pinY, Math.max(2.5, bore * 0.1), 0, Math.PI * 2); ex.fill();
+    // Kolben
+    const pg = ex.createLinearGradient(cx - bore / 2, 0, cx + bore / 2, 0);
+    pg.addColorStop(0, '#8e98a6'); pg.addColorStop(0.5, '#d9e0e8'); pg.addColorStop(1, '#8e98a6');
+    ex.fillStyle = pg;
+    rr(ex, cx - bore / 2 + 2, pTop, bore - 4, pistonH, 3); ex.fill();
+    ex.fillStyle = 'rgba(0,0,0,.3)';
+    for (let r = 0; r < 3; r++) ex.fillRect(cx - bore / 2 + 2, pTop + 4 + r * 4, bore - 4, 1.5);
+    // Zündkerze
+    ex.fillStyle = '#e8e2d0';
+    ex.fillRect(cx - 2, headY - H * 0.04, 4, H * 0.045);
+    if (!stalled && rpm > 100 && cyc < 0.45) {
+      ex.fillStyle = `rgba(140,200,255,${1 - cyc / 0.45})`;
+      ex.beginPath(); ex.arc(cx, headY - H * 0.045, 5, 0, Math.PI * 2); ex.fill();
+    }
+  }
+
+  // Auspuff
+  const exY = headY + headH * 0.5;
+  const pipeEndX = W * 0.97, pipeEndY = H * 0.62;
+  ex.strokeStyle = mix('6a6f78', 'c0583a', heatT * 0.7); ex.lineWidth = H * 0.05; ex.lineCap = 'round'; ex.lineJoin = 'round';
+  ex.beginPath(); ex.moveTo(blockX + blockW + 10, exY); ex.lineTo(W * 0.86, exY); ex.lineTo(W * 0.86, pipeEndY); ex.lineTo(pipeEndX - 6, pipeEndY); ex.stroke();
+  // Turbo
+  if (S.lv.turbo > 0) {
+    const tX = W * 0.86, tY = exY + H * 0.13, tR = H * 0.085;
+    ex.fillStyle = '#8a8f99'; ex.beginPath(); ex.arc(tX, tY, tR, 0, Math.PI * 2); ex.fill();
+    ex.fillStyle = '#1a1e24'; ex.beginPath(); ex.arc(tX, tY, tR * 0.75, 0, Math.PI * 2); ex.fill();
+    ex.strokeStyle = '#c9d1db'; ex.lineWidth = 2;
+    const tA = crank * 3;
+    for (let b = 0; b < 7; b++) {
+      const aa = tA + b * Math.PI * 2 / 7;
+      ex.beginPath(); ex.moveTo(tX, tY); ex.lineTo(tX + Math.cos(aa) * tR * 0.7, tY + Math.sin(aa) * tR * 0.7); ex.stroke();
+    }
+    ex.fillStyle = '#ffb35c'; ex.font = `700 ${Math.max(9, H * 0.04)}px system-ui`; ex.textAlign = 'center';
+    ex.fillText(S.lv.turbo > 1 ? `TURBO ×${S.lv.turbo}` : 'TURBO', tX, tY + tR + H * 0.06);
+  }
+  // Rauchpartikel
+  if (!stalled && rpm > 50) {
+    const rate = Math.min(40, rpm / 60 * n / 2);
+    lastSpawn += rate * dt;
+    while (lastSpawn > 1) {
+      lastSpawn--;
+      smoke.push({ x: pipeEndX, y: pipeEndY, vx: 20 + Math.random() * 30 + rpm / 200, vy: -10 - Math.random() * 20, r: 3, life: 1, c: redline ? 255 : 170 });
+    }
+  }
+  if (stalled && Math.random() < 0.5) {
+    smoke.push({ x: blockX + Math.random() * blockW, y: headY, vx: (Math.random() - 0.5) * 20, vy: -30 - Math.random() * 30, r: 6, life: 1.4, c: 90 });
+  }
+  for (let i = smoke.length - 1; i >= 0; i--) {
+    const p = smoke[i];
+    p.x += p.vx * dt; p.y += p.vy * dt; p.r += 18 * dt; p.life -= dt * 0.9;
+    if (p.life <= 0 || p.x > W + 40) { smoke.splice(i, 1); continue; }
+    ex.fillStyle = p.c === 255 ? `rgba(255,160,80,${p.life * 0.35})` : `rgba(${p.c},${p.c},${p.c + 10},${p.life * 0.3})`;
+    ex.beginPath(); ex.arc(p.x, p.y, p.r, 0, Math.PI * 2); ex.fill();
+  }
+  if (smoke.length > 300) smoke.splice(0, smoke.length - 300);
+
+  // Hinweise
+  ex.textAlign = 'left'; ex.font = `600 ${Math.max(10, H * 0.045)}px system-ui`;
+  if (S.patents) { ex.fillStyle = '#6db5ff'; ex.fillText(`📜 ${S.patents} Patente`, 10, H - 10); }
+}
+
+function drawTacho() {
+  const [W, H] = fit(tc, tx);
+  tx.clearRect(0, 0, W, H);
+  const cx = W / 2, cy = H / 2, R = Math.min(W, H) / 2 - 4;
+  const mr = maxRpm();
+  const scale = Math.ceil(mr / 1000) * 1000;
+  const a0 = Math.PI * 0.75, sweep = Math.PI * 1.5;
+  const ang = v => a0 + sweep * (v / scale);
+  tx.fillStyle = '#12161b'; tx.beginPath(); tx.arc(cx, cy, R, 0, Math.PI * 2); tx.fill();
+  tx.strokeStyle = '#2a313c'; tx.lineWidth = 2; tx.stroke();
+  // roter Bereich
+  tx.strokeStyle = redline ? '#ff3b2f' : '#a3281f'; tx.lineWidth = R * 0.1;
+  tx.beginPath(); tx.arc(cx, cy, R * 0.86, ang(mr * 0.92), ang(mr)); tx.stroke();
+  // Skala
+  const steps = scale / 1000;
+  const every = steps > 24 ? 5 : steps > 12 ? 2 : 1;
+  tx.fillStyle = '#c6ceda'; tx.textAlign = 'center'; tx.textBaseline = 'middle';
+  tx.font = `600 ${Math.max(9, R * 0.13)}px system-ui`;
+  for (let i = 0; i <= steps; i++) {
+    const a = ang(i * 1000), major = i % every === 0;
+    tx.strokeStyle = major ? '#c6ceda' : '#5b6676'; tx.lineWidth = major ? 2 : 1;
+    tx.beginPath();
+    tx.moveTo(cx + Math.cos(a) * R * 0.92, cy + Math.sin(a) * R * 0.92);
+    tx.lineTo(cx + Math.cos(a) * R * (major ? 0.78 : 0.84), cy + Math.sin(a) * R * (major ? 0.78 : 0.84));
+    tx.stroke();
+    if (major) tx.fillText(i, cx + Math.cos(a) * R * 0.64, cy + Math.sin(a) * R * 0.64);
+  }
+  tx.fillStyle = '#8d98a7'; tx.font = `${Math.max(8, R * 0.1)}px system-ui`;
+  tx.fillText('×1000 U/min', cx, cy + R * 0.32);
+  tx.fillStyle = redline ? '#ff6b5c' : '#e8ecf1'; tx.font = `700 ${Math.max(11, R * 0.17)}px system-ui`;
+  tx.fillText(fmt(Math.round(rpm / 10) * 10), cx, cy + R * 0.55);
+  // Nadel
+  const a = ang(rpm);
+  tx.strokeStyle = '#ff8a1f'; tx.lineWidth = 3; tx.lineCap = 'round';
+  tx.beginPath(); tx.moveTo(cx - Math.cos(a) * R * 0.12, cy - Math.sin(a) * R * 0.12);
+  tx.lineTo(cx + Math.cos(a) * R * 0.8, cy + Math.sin(a) * R * 0.8); tx.stroke();
+  tx.fillStyle = '#2a313c'; tx.beginPath(); tx.arc(cx, cy, R * 0.07, 0, Math.PI * 2); tx.fill();
+}
+
+let uiTimer = 0, upTimer = 0;
+function updateUI(now) {
+  $('money').textContent = eur(S.money);
+  $('rate').textContent = '+' + eur(curIncome) + '/s';
+  $('hp').textContent = fmt(curPs, 1) + ' PS';
+  $('nm').textContent = fmt(curNm, 1) + ' Nm';
+  $('eps').textContent = eur(curIncome) + '/s';
+  $('temp').textContent = nf(temp, 0) + ' °C';
+  $('temp').style.color = temp > 105 ? 'var(--bad)' : temp > 90 ? '#f0c13a' : '';
+  $('tempNeedle').style.left = Math.min(100, (temp - 20) / (OVERHEAT - 20) * 100) + '%';
+
+  const pot = potentialPs();
+  let ci = 0; while (ci + 1 < CLASSES.length && pot >= CLASSES[ci + 1][0]) ci++;
+  $('engineClass').textContent = CLASSES[ci][1];
+  $('engineLayout').textContent = `${LAYOUTS[cylinders()]} · ${fmt(pot, 1)} PS Spitze`;
+  if (ci + 1 < CLASSES.length) {
+    const lo = CLASSES[ci][0], hi = CLASSES[ci + 1][0];
+    $('classFill').style.width = Math.min(100, (pot - lo) / (hi - lo) * 100) + '%';
+    $('nextClass').textContent = `Nächste Klasse: ${CLASSES[ci + 1][1]} ab ${fmt(hi)} PS`;
+  } else { $('classFill').style.width = '100%'; $('nextClass').textContent = 'Höchste Motorklasse erreicht!'; }
+
+  const st = $('status');
+  const stalled = now < stallUntil;
+  gas.disabled = stalled;
+  if (stalled) { st.className = 'status bad'; st.textContent = `🔥 ÜBERHITZT – Neustart in ${Math.ceil((stallUntil - now) / 1000)} s`; }
+  else if (temp > 100) { st.className = 'status warn'; st.textContent = '⚠️ Temperatur kritisch – Gas wegnehmen!'; }
+  else if (redline) { st.className = 'status good'; st.textContent = `🔴 Roter Bereich: Einnahmen ×${nf(redBonus(), 1)}`; }
+  else if (S.lv.cruise && !held) { st.className = 'status'; st.textContent = `🤖 Tempomat: ${Math.min(100, S.lv.cruise * 10)} % Gas`; }
+  else { st.className = 'status'; st.textContent = ''; }
+
+  // Prestige
+  const g = patentGain();
+  $('patents').textContent = fmt(S.patents);
+  $('patentBonus').textContent = `Bonus: +${fmt(S.patents * 10)} % Einnahmen`;
+  $('patentGain').textContent = S.runEarned >= 1e6 ? fmt(g) : '0';
+  const nextAt = (g + 1) ** 2 * 2.5e5;
+  $('patentNext').textContent = `Nächstes Patent bei ${eur(Math.max(nextAt, 1e6))} Einnahmen (aktuell ${eur(S.runEarned)})`;
+  const canP = S.runEarned >= 1e6 && g >= 1;
+  $('prestigeBtn').disabled = !canP;
+  $('preDot').classList.toggle('hidden', !canP);
+}
+
+// ---------- Sound ----------
+let actx = null, osc1, osc2, filt, gainN, soundOn = false;
+function audioStart() {
+  if (!soundOn || actx) return;
+  try {
+    actx = new (window.AudioContext || window.webkitAudioContext)();
+    osc1 = actx.createOscillator(); osc1.type = 'sawtooth';
+    osc2 = actx.createOscillator(); osc2.type = 'square';
+    filt = actx.createBiquadFilter(); filt.type = 'lowpass'; filt.Q.value = 4;
+    gainN = actx.createGain(); gainN.gain.value = 0;
+    const g2 = actx.createGain(); g2.gain.value = 0.4;
+    osc1.connect(filt); osc2.connect(g2); g2.connect(filt); filt.connect(gainN); gainN.connect(actx.destination);
+    osc1.start(); osc2.start();
+  } catch (e) { actx = null; }
+}
+function audioUpdate(now) {
+  if (!actx) return;
+  const t = actx.currentTime;
+  const on = soundOn && now >= stallUntil && !document.hidden;
+  const f = Math.max(28, rpm / 60 * cylinders() / 2);
+  osc1.frequency.setTargetAtTime(f, t, 0.03);
+  osc2.frequency.setTargetAtTime(f / 2, t, 0.03);
+  filt.frequency.setTargetAtTime(300 + rpm / maxRpm() * 1800, t, 0.05);
+  gainN.gain.setTargetAtTime(on ? 0.05 + 0.05 * rpm / maxRpm() : 0, t, 0.08);
+}
+$('soundBtn').addEventListener('click', () => {
+  soundOn = !soundOn;
+  $('soundBtn').textContent = soundOn ? '🔊' : '🔇';
+  if (soundOn) { audioStart(); actx?.resume(); }
+});
+
+// ---------- Hauptschleife ----------
+let last = performance.now();
+function frame(t) {
+  let dt = Math.min(0.25, (t - last) / 1000);
+  last = t;
+  const now = Date.now();
+  // in kleinen Schritten simulieren
+  let rem = dt;
+  while (rem > 0) { const d = Math.min(rem, 1 / 30); step(d, now); rem -= d; }
+  drawEngine(dt, now);
+  drawTacho();
+  audioUpdate(now);
+  uiTimer += dt; upTimer += dt;
+  if (uiTimer > 0.1) { uiTimer = 0; updateUI(now); }
+  if (upTimer > 0.25) { upTimer = 0; refreshUpgrades(); }
+  requestAnimationFrame(frame);
+}
+// Im Hintergrund weiterlaufen (Tab inaktiv): grob mitsimulieren
+setInterval(() => {
+  if (!document.hidden) return;
+  const t = performance.now();
+  const dt = Math.min(5, (t - last) / 1000);
+  last = t;
+  const now = Date.now();
+  let rem = dt;
+  while (rem > 0) { const d = Math.min(rem, 1 / 10); step(d, now); rem -= d; }
+}, 1000);
+
+refreshUpgrades(true);
+updateUI(Date.now());
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
