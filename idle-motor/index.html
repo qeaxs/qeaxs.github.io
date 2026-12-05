@@ -201,6 +201,15 @@
 </main>
 
 <div id="toasts"></div>
+<div class="modal hidden" id="askModal">
+  <div class="card">
+    <p id="askText" style="margin:0 0 16px"></p>
+    <div style="display:flex;gap:8px;justify-content:center">
+      <button id="askNo" style="background:var(--panel2);color:var(--text)">Abbrechen</button>
+      <button id="askYes">OK</button>
+    </div>
+  </div>
+</div>
 <div class="modal hidden" id="offlineModal">
   <div class="card">
     <h2>Willkommen zurück!</h2>
@@ -471,13 +480,19 @@ function patentGain() { return Math.floor(Math.sqrt(S.runEarned / 2.5e5)); }
 $('prestigeBtn').addEventListener('click', () => {
   const g = patentGain();
   if (S.runEarned < 1e6 || g < 1) return;
-  if (!confirm(`Motor verkaufen und ${g} Patent(e) erhalten?\nGeld und alle Teile werden zurückgesetzt.`)) return;
+  ask(`Motor verkaufen und ${g} Patent(e) erhalten? Geld und alle Teile werden zurückgesetzt.`, () => {
   S.patents += g; S.prestiges++;
   S.money = 0; S.runEarned = 0; S.lv = freshRun();
   rpm = IDLE_RPM; temp = 20; stallUntil = 0;
   toast(`📜 ${g} Patent(e) erhalten! Einnahmen jetzt +${S.patents * 10} %`);
   refreshUpgrades(true); save();
+  });
 });
+
+let askCb = null;
+function ask(msg, cb) { askCb = cb; $('askText').textContent = msg; $('askModal').classList.remove('hidden'); }
+$('askNo').addEventListener('click', () => { askCb = null; $('askModal').classList.add('hidden'); });
+$('askYes').addEventListener('click', () => { const c = askCb; askCb = null; $('askModal').classList.add('hidden'); c && c(); });
 
 // ---------- Stats ----------
 function refreshStats() {
@@ -497,10 +512,11 @@ function refreshStats() {
     `<div class="${i < S.classesSeen ? 'got' : ''}">${i < S.classesSeen ? n : '???'}<br><small>ab ${fmt(ps)} PS</small></div>`).join('');
 }
 $('resetBtn').addEventListener('click', () => {
-  if (!confirm('Wirklich den gesamten Spielstand löschen?')) return;
-  localStorage.removeItem(SAVE_KEY);
-  resetting = true;
-  location.reload();
+  ask('Wirklich den gesamten Spielstand löschen?', () => {
+    try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+    resetting = true;
+    location.reload();
+  });
 });
 
 // ---------- Speichern ----------
